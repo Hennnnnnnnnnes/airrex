@@ -17,6 +17,7 @@
         <h1>Airrex</h1>
         <p>Gerätestatus</p>
       </div>
+      <button class="sign-out" id="logout-button" type="button" hidden>Abmelden</button>
     </header>
 
     <div class="notice" id="connection" data-tone="waiting" role="status">
@@ -27,7 +28,19 @@
       </div>
     </div>
 
-    <section class="card pause" aria-labelledby="pause-title">
+    <section class="card login" id="login-card" aria-labelledby="login-title" hidden>
+      <h2 id="login-title">Rex Nordic</h2>
+      <form id="login-form" method="post" action="/api/anmelden">
+        <label for="login-email">E-Mail-Adresse</label>
+        <input id="login-email" type="email" name="email" autocomplete="username" maxlength="254" required>
+        <label for="login-password">Passwort</label>
+        <input id="login-password" type="password" name="password" autocomplete="current-password" maxlength="1024" required>
+        <button id="login-button" type="submit" disabled>Anmelden</button>
+        <p id="login-status" role="status" aria-atomic="true"></p>
+      </form>
+    </section>
+
+    <section class="card pause" id="thermostat-card" aria-labelledby="pause-title" hidden>
       <h2 id="pause-title">Thermostat</h2>
       <div class="pause-controls">
         <div class="pause-action">
@@ -50,7 +63,7 @@
       <p id="pause-status" role="status" aria-atomic="true"></p>
     </section>
 
-    <dl class="measurements" aria-label="Gerätewerte">
+    <dl class="measurements" id="measurements" aria-label="Gerätewerte" hidden>
       <div class="card hero">
         <dt>Raumtemperatur</dt>
         <dd><span id="room">—</span><span class="unit"> °C</span></dd>

@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: airrex-statusdienst
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: python -m pip install -r requirements.txt
+    startCommand: python cloud_server.py
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: AIRREX_WEB_ORIGIN
+        value: https://airrex.vercel.app
+      - key: AIRREX_LOGIN_EMAIL
+        sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false

@@ -6,7 +6,8 @@ const staleSeconds = 120;
 const dash = "—";
 const ids = ["room", "target", "tank", "error", "connection", "connection-title",
   "connection-note", "received-at", "received-age", "resume-button", "resume-explanation",
-  "pause-button", "pause-status", "raise-button", "lower-button"];
+  "pause-button", "pause-status", "raise-button", "lower-button", "thermostat-card", "measurements",
+  "login-card", "login-form", "login-email", "login-password", "login-button", "login-status", "logout-button"];
 const display = Object.fromEntries(ids.map((id) => [id, document.getElementById(id)]));
 const controls = [
   {id: "resume-button", route: "/api/heizen", flag: "canResume", message: "Heizen wird angefordert."},
@@ -18,6 +19,8 @@ const numberFormat = new Intl.NumberFormat("de-DE");
 const dateFormat = new Intl.DateTimeFormat("de-DE", {dateStyle: "medium", timeStyle: "medium"});
 
 let reading = {connection: "loading", status: null};
+let signedIn = false;
+let accountRequestPending = false;
 let submitting = null;
 let actionError = "";
 let pollTimer;
@@ -27,6 +30,8 @@ function statusLabel(connection, status, age, detail) {
   switch (connection) {
     case "loading":
       return ["waiting", "Status wird geladen", ""];
+    case "signed-out":
+      return ["waiting", "Anmeldung erforderlich", "Melde dich mit deinem Rex-Nordic-Konto an."];
     case "waiting":
       return ["waiting", "Warte auf Gerätestatus", detail || "Die Verbindung wird aufgebaut."];
     case "subscribed":
@@ -45,11 +50,11 @@ function statusLabel(connection, status, age, detail) {
         ? "Die Anzeige zeigt die zuletzt empfangenen Werte."
         : "Keine Statusmeldung verfügbar.")];
     case "denied":
-      return ["error", "Zugriff nicht bestätigt", detail || "Details stehen in der Eingabeaufforderung."];
+      return ["error", "Zugriff nicht bestätigt", detail || "Melde dich erneut an."];
     case "example":
       return ["waiting", "Beispielwerte", "Diese Werte stammen aus einem lokalen Beispiel."];
     default:
-      return ["error", "Lokaler Statusdienst nicht erreichbar", "Die Abfrage wird automatisch wiederholt."];
+      return ["waiting", "Der Onlinedienst antwortet noch nicht", "Nach einer Pause kann der Start etwa eine Minute dauern. Die Abfrage wird wiederholt."];
   }
 }
 
@@ -63,7 +68,7 @@ function renderPause() {
   const {connection, pause} = reading;
   const phase = pause?.phase;
   const running = phase === "running";
-  const unavailable = submitting !== null || running || connection !== "subscribed";
+  const unavailable = !signedIn || accountRequestPending || submitting !== null || running || connection !== "subscribed";
   for (const {id, flag} of controls) {
     display[id].disabled = unavailable || pause?.[flag] !== true;
   }
@@ -93,6 +98,12 @@ function render() {
   display.connection.dataset.tone = tone;
   updateText("connection-title", title);
   updateText("connection-note", note);
+  display["login-card"].hidden = connection !== "signed-out";
+  display["login-button"].disabled = accountRequestPending;
+  display["thermostat-card"].hidden = !signedIn;
+  display.measurements.hidden = !signedIn;
+  display["logout-button"].hidden = !signedIn;
+  display["logout-button"].disabled = accountRequestPending || submitting !== null || reading.pause?.phase === "running";
   renderPause();
 
   for (const field of ["room", "target", "tank", "error"]) {
@@ -120,10 +131,14 @@ async function refreshStatus() {
     const response = await fetch("/api/status", {
       method: "GET",
       cache: "no-store",
-      credentials: "omit",
+      credentials: "same-origin",
       redirect: "error",
       signal: AbortSignal.timeout(refreshMillis),
     });
+    if (response.status === 401) {
+      showSignIn();
+      return;
+    }
     if (!response.ok) throw new Error("Status response failed");
     const next = await response.json();
     if (!["waiting", "subscribed", "disconnected", "denied", "example"].includes(next?.connection)) {
@@ -133,6 +148,7 @@ async function refreshStatus() {
       actionError = "";
     }
     reading = next;
+    signedIn = true;
   } catch {
     reading = {...reading, connection: "unreachable"};
   }
@@ -145,28 +161,97 @@ function poll() {
     pollRequest = refreshStatus().finally(() => {
       pollRequest = null;
       const delay = submitting || reading.pause?.phase === "running" ? activeRefreshMillis : refreshMillis;
-      pollTimer = setTimeout(poll, delay);
+      if (reading.connection !== "signed-out" && !document.hidden) {
+        pollTimer = setTimeout(poll, delay);
+      }
     });
   }
   return pollRequest;
+}
+
+function showSignIn() {
+  signedIn = false;
+  reading = {connection: "signed-out", status: null};
+  actionError = "";
+  render();
+}
+
+function postJson(route, body, timeout = refreshMillis) {
+  return fetch(route, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body,
+    cache: "no-store",
+    credentials: "same-origin",
+    redirect: "error",
+    signal: AbortSignal.timeout(timeout),
+  });
+}
+
+function showLoginMessage(message, isError = false) {
+  display["login-status"].dataset.tone = isError ? "error" : "waiting";
+  updateText("login-status", message);
+}
+
+async function signIn(event) {
+  event.preventDefault();
+  if (accountRequestPending || reading.connection !== "signed-out") return;
+  accountRequestPending = true;
+  showLoginMessage("Anmeldung läuft.");
+  render();
+  let response;
+  try {
+    const body = JSON.stringify({
+      email: display["login-email"].value.trim(),
+      password: display["login-password"].value,
+    });
+    display["login-password"].value = "";
+    response = await postJson("/api/anmelden", body, 35000);
+    if (response.ok) {
+      showLoginMessage("");
+      await pollRequest;
+      reading = {connection: "loading", status: null};
+      render();
+      await poll();
+      return;
+    }
+    const problem = await response.json().catch(() => null);
+    showLoginMessage(problem?.message || "Anmeldung fehlgeschlagen. Prüfe deine Angaben und versuche es erneut.", true);
+  } catch {
+    showLoginMessage("Der Onlinedienst antwortet nicht. Versuche es gleich erneut.", true);
+  } finally {
+    accountRequestPending = false;
+    render();
+  }
+}
+
+async function signOut() {
+  if (display["logout-button"].disabled) return;
+  accountRequestPending = true;
+  render();
+  try {
+    const response = await postJson("/api/abmelden", "{}");
+    if (!response.ok && response.status !== 401) throw new Error("Sign-out failed");
+    await pollRequest;
+    clearTimeout(pollTimer);
+    showLoginMessage("");
+    showSignIn();
+  } catch {
+    actionError = "Abmeldung konnte nicht bestätigt werden. Versuche es erneut.";
+  } finally {
+    accountRequestPending = false;
+    render();
+  }
 }
 
 async function requestAction(control) {
   if (display[control.id].disabled) return;
   submitting = control;
   actionError = "";
-  renderPause();
+  render();
 
   try {
-    const response = await fetch(control.route, {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: "{}",
-      cache: "no-store",
-      credentials: "omit",
-      redirect: "error",
-      signal: AbortSignal.timeout(refreshMillis),
-    });
+    const response = await postJson(control.route, "{}");
     if (!response.ok) {
       const problem = await response.json().catch(() => null);
       actionError = typeof problem?.message === "string" && problem.message
@@ -179,12 +264,18 @@ async function requestAction(control) {
   await pollRequest;
   await poll();
   submitting = null;
-  renderPause();
+  render();
 }
 
 for (const control of controls) {
   display[control.id].addEventListener("click", () => requestAction(control));
 }
+display["login-form"].addEventListener("submit", signIn);
+display["logout-button"].addEventListener("click", signOut);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) clearTimeout(pollTimer);
+  else if (reading.connection !== "signed-out") poll();
+});
 render();
 poll();
 setInterval(render, 1000);

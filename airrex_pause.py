@@ -68,11 +68,12 @@ class PauseController:
         with self._lock:
             try:
                 self._saved = storage.load()
-                self._seed = seed if not storage.path.exists() else None
+                self._seed = seed if seed is not None and not storage.path.exists() else None
             except (OSError, ValueError):
                 self._stop('Der vorherige Sollwert konnte nicht gelesen werden.')
-            else:
-                self._storage = storage
+                return False
+            self._storage = storage
+            return True
 
     def _save(self, record):
         try:

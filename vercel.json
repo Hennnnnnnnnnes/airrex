@@ -1,1 +1,27 @@
-{"framework":null,"headers":[{"source":"/sw.js","headers":[{"key":"Cache-Control","value":"no-cache"}]},{"source":"/(.*)","headers":[{"key":"X-Content-Type-Options","value":"nosniff"},{"key":"Referrer-Policy","value":"no-referrer"},{"key":"Content-Security-Policy","value":"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"}]}]}
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "headers": [
+    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    { "source": "/api/status", "destination": "/api/airrex-proxy?endpoint=status" },
+    { "source": "/api/anmelden", "destination": "/api/airrex-proxy?endpoint=anmelden" },
+    { "source": "/api/abmelden", "destination": "/api/airrex-proxy?endpoint=abmelden" },
+    { "source": "/api/heizen", "destination": "/api/airrex-proxy?endpoint=heizen" },
+    { "source": "/api/heizpause", "destination": "/api/airrex-proxy?endpoint=heizpause" },
+    { "source": "/api/temperatur/hoch", "destination": "/api/airrex-proxy?endpoint=hoch" },
+    { "source": "/api/temperatur/runter", "destination": "/api/airrex-proxy?endpoint=runter" }
+  ]
+}

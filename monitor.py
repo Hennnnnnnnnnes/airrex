@@ -130,7 +130,8 @@ class StatusStore:
 
 
 def load_assets():
-    return {path: ((UI_DIRECTORY / filename).read_bytes(), content_type)
+    directory = UI_DIRECTORY if UI_DIRECTORY.is_dir() else UI_DIRECTORY.parent
+    return {path: ((directory / filename).read_bytes(), content_type)
             for path, (filename, content_type) in ASSETS.items()}
 
 
@@ -223,7 +224,7 @@ def request_json(opener, url, body, token=None):
     return result
 
 
-def select_device(devices, name):
+def select_device(devices, name, *, allow_prompt=True):
     choices = []
     for device in devices:
         if not isinstance(device, dict):
@@ -241,6 +242,8 @@ def select_device(devices, name):
         raise AccessDenied('Im Konto wurde kein Gerät für die Auswahl gefunden.')
     if len(choices) == 1:
         return choices[0][1]
+    if not allow_prompt:
+        raise AccessDenied('Für mehrere Geräte muss der Gerätename auf dem Server hinterlegt sein.')
 
     print('Wähle die Heizung aus deinem Konto.', flush=True)
     for number, (label, device_id) in enumerate(choices, start=1):
@@ -255,11 +258,7 @@ def select_device(devices, name):
         print('Bitte eine Nummer aus der Liste eingeben.', flush=True)
 
 
-def device_access(name):
-    with warnings.catch_warnings():
-        warnings.simplefilter('error', getpass.GetPassWarning)
-        email = getpass.getpass('Rex-Nordic E-Mail (verdeckt): ').strip()
-        password = getpass.getpass('Passwort (verdeckt): ')
+def authenticate(email, password):
     if not email or not password:
         raise AccessDenied('Anmeldedaten fehlen.')
 
@@ -282,6 +281,15 @@ def device_access(name):
     devices = listing.get('result')
     if listing.get('rc') != 0 or not isinstance(devices, list):
         raise AccessDenied('Geräteliste nicht bestätigt.')
+    return broker_password, devices
+
+
+def device_access(name):
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', getpass.GetPassWarning)
+        email = getpass.getpass('Rex-Nordic E-Mail (verdeckt): ').strip()
+        password = getpass.getpass('Passwort (verdeckt): ')
+    broker_password, devices = authenticate(email, password)
     return email, broker_password, select_device(devices, name)
 
 

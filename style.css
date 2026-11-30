@@ -10,6 +10,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 body {
   margin: 0;
@@ -108,7 +109,7 @@ h1 {
   align-content: start;
 }
 
-.pause h2 {
+.pause h2, .login h2 {
   margin: 0 0 10px;
   font-size: 15px;
 }
@@ -119,7 +120,7 @@ h1 {
   line-height: 1.45;
 }
 
-.pause-action button, .stepper button {
+.pause-action button, .stepper button, .login button, .sign-out {
   width: 100%;
   min-height: 44px;
   padding: 8px 12px;
@@ -132,14 +133,54 @@ h1 {
   cursor: pointer;
 }
 
-.pause-action button:not(:disabled):hover, .stepper button:not(:disabled):hover { background: #ffdabd; }
-.pause-action button:focus-visible, .stepper button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-.pause-action button:disabled, .stepper button:disabled {
+.card button:not(:disabled):hover { background: #ffdabd; }
+.card button:focus-visible, .sign-out:focus-visible, .login input:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.card button:disabled, .sign-out:disabled {
   border-color: #444e59;
   background: #28313a;
   color: var(--muted);
   cursor: default;
 }
+
+.login form {
+  display: grid;
+  gap: 8px;
+}
+
+.login label, #login-status {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.login input {
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 4px;
+  padding: 8px 12px;
+  border: 1px solid #444e59;
+  border-radius: 12px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+}
+
+#login-status:empty { display: none; }
+#login-status[data-tone="error"] { color: #ffc0c5; }
+
+.sign-out {
+  width: auto;
+  margin-left: auto;
+  border-color: #444e59;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 13px;
+}
+
+.sign-out:not(:disabled):hover { border-color: var(--orange); }
 
 .stepper {
   display: grid;
