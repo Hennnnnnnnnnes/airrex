@@ -1,9 +1,76 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101419"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Airrex"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png"><link rel="stylesheet" href="style.css"><title>Airrex · Heizungssteuerung</title></head><body>
-<main class="shell"><header><div class="brand"><img src="icons/icon-192.png" alt="" width="44" height="44"><div><div class="eyebrow">HEIZUNGSSTEUERUNG</div><h1>Airrex <span>AH-500i</span></h1></div></div><button id="settings" class="icon-btn" aria-label="Einstellungen">⚙</button></header>
-<div class="notice"><span class="dot amber"></span><div><strong>Demo-Modus</strong><small>Keine Verbindung zu einer echten Heizung.</small></div><button id="info" class="plain">Info</button></div>
-<section class="device"><div><span class="eyebrow">STANDORT</span><h2>Werkstatt</h2></div><span class="connection"><span class="dot amber"></span> Simulation</span></section>
-<section class="card hero"><div class="card-top"><span>Raumtemperatur</span><span class="chip">DEMO</span></div><div class="temperature"><span id="room">12,5</span><span>°C</span></div><div class="rule"></div><div class="power-wrap"><button id="power" class="power" aria-label="Heizung in der Demo einschalten" aria-pressed="false"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M24 5v18M13.5 10.5a17 17 0 1 0 21 0" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg></button><strong id="power-label">Ausgeschaltet</strong><small id="power-hint">Tippen zum Einschalten (Demo)</small></div></section>
-<div class="tiles"><section class="card tile"><div class="card-top"><span>Solltemperatur</span><span class="tile-icon">°C</span></div><div class="setpoint"><button id="minus" aria-label="Solltemperatur senken">−</button><strong><span id="target">20</span>°</strong><button id="plus" aria-label="Solltemperatur erhöhen">+</button></div></section><section class="card tile"><div class="card-top"><span>Tankfüllstand</span><svg class="fuel-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 21V4h10v17M2 21h14M6 7h6v5H6zM14 13h2c3 0 1 6 4 6 1 0 2-1 2-2v-6l-4-4" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg></div><div class="fuel"><strong>78<span>%</span></strong></div><div class="bar"><i></i></div></section></div>
-<section class="card status"><div><span class="dot amber"></span><div><strong id="status">Bereit zur Simulation</strong><small id="updated">Noch keine echte Gerätetelemetrie</small></div></div><button id="refresh" class="icon-btn" aria-label="Demo aktualisieren">↻</button></section>
-<button id="install" class="install">＋ App zum Startbildschirm hinzufügen</button><footer>Version 0.1 · Unabhängiger Prototyp · Keine echte Steuerung</footer></main>
-<dialog id="modal"><div class="modal-head"><h2 id="modal-title">Information</h2><button id="close" class="icon-btn" aria-label="Schließen">×</button></div><div id="modal-body"></div></dialog><div id="toast" role="status" aria-live="polite"></div><script type="module" src="app.js"></script></body></html>
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101419">
+  <title>Airrex · Thermostat</title>
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/monitor.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="brand">
+      <img src="/icons/icon-192.png" alt="" width="48" height="48">
+      <div>
+        <h1>Airrex</h1>
+        <p>Gerätestatus</p>
+      </div>
+    </header>
+
+    <div class="notice" id="connection" data-tone="waiting" role="status">
+      <span class="dot" aria-hidden="true"></span>
+      <div>
+        <strong id="connection-title">Status wird geladen</strong>
+        <p id="connection-note"></p>
+      </div>
+    </div>
+
+    <section class="card pause" aria-labelledby="pause-title">
+      <h2 id="pause-title">Thermostat</h2>
+      <div class="pause-controls">
+        <div class="pause-action">
+          <button id="resume-button" type="button" aria-describedby="resume-explanation" disabled>An</button>
+          <p id="resume-explanation">Der bisherige Sollwert wird bei einer Heizpause gemerkt.</p>
+        </div>
+        <div class="pause-action">
+          <button id="pause-button" type="button" aria-describedby="pause-explanation" disabled>Aus</button>
+          <p id="pause-explanation">Sollwert 0 °C. Frostschutz bleibt aktiv.</p>
+        </div>
+      </div>
+      <div class="stepper" role="group" aria-labelledby="setpoint-label">
+        <button id="lower-button" type="button" aria-label="Solltemperatur um 1 Grad senken" disabled>−</button>
+        <div class="setpoint-reading">
+          <span id="setpoint-label">Gemeldeter Sollwert</span>
+          <strong><span id="target">—</span><span class="unit"> °C</span></strong>
+        </div>
+        <button id="raise-button" type="button" aria-label="Solltemperatur um 1 Grad erhöhen" disabled>+</button>
+      </div>
+      <p id="pause-status" role="status" aria-atomic="true"></p>
+    </section>
+
+    <dl class="measurements" aria-label="Gerätewerte">
+      <div class="card hero">
+        <dt>Raumtemperatur</dt>
+        <dd><span id="room">—</span><span class="unit"> °C</span></dd>
+      </div>
+      <div class="card tile">
+        <dt>Tankstufe (Rohwert)</dt>
+        <dd id="tank">—</dd>
+      </div>
+      <div class="card tile">
+        <dt>Fehlercode</dt>
+        <dd id="error">—</dd>
+      </div>
+      <div class="card tile arrival">
+        <dt>Letzter Empfang</dt>
+        <dd>
+          <time id="received-at">—</time>
+          <span id="received-age"></span>
+        </dd>
+      </div>
+    </dl>
+  </main>
+</body>
+</html>
